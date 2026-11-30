@@ -1,0 +1,40 @@
+{
+  "name": "Slate config",
+  "scopeName": "source.slate.config",
+  "patterns": [
+    {
+      "match": "#.*$",
+      "name": "comment.line"
+    },
+    {
+      "match": "^\\s*;.*$",
+      "name": "comment.line"
+    },
+    {
+      "match": "^\\s*\\[[^\\]]+\\]",
+      "name": "entity.name.section"
+    },
+    {
+      "match": "^\\s*[^#;\\s][^=:\\s]*(?=\\s*[=:])",
+      "name": "variable.other.key"
+    },
+    {
+      "begin": "\"",
+      "end": "(?<!\\\\)\"",
+      "name": "string.quoted.double"
+    },
+    {
+      "begin": "'",
+      "end": "(?<!\\\\)'",
+      "name": "string.quoted.single"
+    },
+    {
+      "match": "\\b(?:true|false|null|True|False|None|on|off|yes|no)\\b",
+      "name": "constant.language"
+    },
+    {
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b",
+      "name": "constant.numeric"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Slate markup",
+  "scopeName": "source.slate.markup",
+  "patterns": [
+    {
+      "begin": "<!--",
+      "end": "-->",
+      "name": "comment.block"
+    },
+    {
+      "match": "</?[A-Za-z_][\\w:.-]*",
+      "name": "entity.name.tag"
+    },
+    {
+      "match": "[\\w:.-]+(?=\\s*=)",
+      "name": "variable.other.key"
+    },
+    {
+      "begin": "\"",
+      "end": "(?<!\\\\)\"",
+      "name": "string.quoted.double"
+    },
+    {
+      "begin": "'",
+      "end": "(?<!\\\\)'",
+      "name": "string.quoted.single"
+    },
+    {
+      "match": "&\\w+;",
+      "name": "constant.language"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Slate json",
+  "scopeName": "source.slate.json",
+  "patterns": [
+    {
+      "match": "\"(?:\\\\.|[^\"\\\\])*\"(?=\\s*:)",
+      "name": "variable.other.key"
+    },
+    {
+      "begin": "\"",
+      "end": "(?<!\\\\)\"",
+      "name": "string.quoted.double"
+    },
+    {
+      "match": "\\b(?:true|false|null|True|False|None|on|off|yes|no)\\b",
+      "name": "constant.language"
+    },
+    {
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b",
+      "name": "constant.numeric"
+    }
+  ]
+}

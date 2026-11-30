@@ -1,0 +1,56 @@
+{
+  "name": "Slate dark",
+  "settings": [
+    {
+      "settings": {
+        "background": "#17191D",
+        "foreground": "#E4E7EB",
+        "caret": "#E4E7EB",
+        "selection": "#354A65",
+        "lineHighlight": "#22252B"
+      }
+    },
+    {
+      "scope": "comment",
+      "settings": {
+        "foreground": "#8A929E"
+      }
+    },
+    {
+      "scope": "string",
+      "settings": {
+        "foreground": "#A7D39B"
+      }
+    },
+    {
+      "scope": "keyword",
+      "settings": {
+        "foreground": "#C6A3F2"
+      }
+    },
+    {
+      "scope": "constant",
+      "settings": {
+        "foreground": "#E9B681"
+      }
+    },
+    {
+      "scope": "variable, entity",
+      "settings": {
+        "foreground": "#8BC8ED"
+      }
+    },
+    {
+      "scope": "markup.inserted",
+      "settings": {
+        "foreground": "#A7D39B"
+      }
+    },
+    {
+      "scope": "markup.deleted",
+      "settings": {
+        "foreground": "#F38D94"
+      }
+    }
+  ]
+}

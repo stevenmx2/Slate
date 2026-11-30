@@ -1,0 +1,56 @@
+{
+  "name": "Slate light",
+  "settings": [
+    {
+      "settings": {
+        "background": "#FAFAFC",
+        "foreground": "#252832",
+        "caret": "#252832",
+        "selection": "#CFDFF4",
+        "lineHighlight": "#EEF0F4"
+      }
+    },
+    {
+      "scope": "comment",
+      "settings": {
+        "foreground": "#717784"
+      }
+    },
+    {
+      "scope": "string",
+      "settings": {
+        "foreground": "#317C42"
+      }
+    },
+    {
+      "scope": "keyword",
+      "settings": {
+        "foreground": "#7844AD"
+      }
+    },
+    {
+      "scope": "constant",
+      "settings": {
+        "foreground": "#A05317"
+      }
+    },
+    {
+      "scope": "variable, entity",
+      "settings": {
+        "foreground": "#176A9B"
+      }
+    },
+    {
+      "scope": "markup.inserted",
+      "settings": {
+        "foreground": "#317C42"
+      }
+    },
+    {
+      "scope": "markup.deleted",
+      "settings": {
+        "foreground": "#B52D40"
+      }
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Slate code",
+  "scopeName": "source.slate.code",
+  "patterns": [
+    {
+      "begin": "/\\*",
+      "end": "\\*/",
+      "name": "comment.block"
+    },
+    {
+      "match": "//.*$",
+      "name": "comment.line"
+    },
+    {
+      "begin": "\"",
+      "end": "(?<!\\\\)\"",
+      "name": "string.quoted.double"
+    },
+    {
+      "begin": "'",
+      "end": "(?<!\\\\)'",
+      "name": "string.quoted.single"
+    },
+    {
+      "match": "\\b(?:if|else|for|while|return|class|fun|val|var|void|int|float|double|boolean|public|private|protected|static|final|const|let|def|import|package|include|struct|enum|switch|case|break|continue|new|try|catch|throw|async|await|function|export|interface|using|namespace|fn|match|impl|use|in|do|done|then|end)\\b",
+      "name": "keyword.control"
+    },
+    {
+      "match": "\\b(?:true|false|null|True|False|None|on|off|yes|no)\\b",
+      "name": "constant.language"
+    },
+    {
+      "match": "\\b(?:0[xX][0-9a-fA-F]+|\\d+(?:\\.\\d+)?(?:[eE][+-]?\\d+)?)\\b",
+      "name": "constant.numeric"
+    }
+  ]
+}

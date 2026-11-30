@@ -42,7 +42,7 @@ private fun viewerType(file:File):SlateViewer?=when(file.extension.lowercase()){
     "jpg","jpeg","png","webp","bmp","gif","heic","heif","avif"->SlateViewer.IMAGE
     "mp3","wav","flac","ogg","opus","aac","m4a","amr"->SlateViewer.AUDIO
     "mp4","mkv","webm","3gp","mov","m4v"->SlateViewer.VIDEO
-    "txt","log","json","xml","ini","cfg","conf","patch","diff","md","csv","html","css","js","kt","java","c","cpp","h","sh","bat","yaml","yml","properties"->SlateViewer.TEXT
+    "txt","log","json","xml","ini","cfg","conf","patch","diff","md","csv","html","css","js","kt","java","c","cpp","h","sh","bat","yaml","yml","properties","toml","py","lua","smali","rs","go","ts","tsx","jsx","hpp","gradle","kts","sql","reg","desktop","ps1","rb","php","cmake","gitignore"->SlateViewer.TEXT
     "pdf"->SlateViewer.PDF
     "zip","jar","cbz"->SlateViewer.ZIP
     "apk"->SlateViewer.APK
@@ -52,6 +52,10 @@ internal fun canViewSlateFile(root:File,file:File):Boolean=viewerType(file)!=nul
 
 @Composable
 internal fun SlateFileViewer(root:File,file:File,onClose:()->Unit,onExternal:()->Unit,initialApkTab:Int=0){
+    if(viewerType(file)==SlateViewer.TEXT&&canViewSlateFile(root,file)){
+        key(file.path){SlateCodeEditor(root,file,onClose,onExternal)}
+        return
+    }
     BackHandler(onBack=onClose)
     var menu by remember{mutableStateOf(false)}
     Column(Modifier.fillMaxSize()){
