@@ -202,7 +202,7 @@ private fun Slate(granted: Boolean, volumes: List<Volume>, request: () -> Unit, 
         else if (largeFiles) { largeFiles = false; query = "" }
         else if (directory != root && directory.parentFile != null) openFolder(directory.parentFile!!)
         else if(personalOnly){personalOnly=false}
-        else { model.cancel(); analyzer = false; if(returnToApps){returnToApps=false;apps=true;selectedPath=primary.absolutePath} }
+        else { analyzer = false; if(returnToApps){returnToApps=false;apps=true;selectedPath=primary.absolutePath} }
     }
     BackHandler(analyzer || device || apps || cleanup || showHistory) { if(showHistory)showHistory=false else if(cleanup)cleanup=false else if(apps) {apps=false;appsState.removeState("apps")} else if (device) device = false else back() }
     val config=LocalConfiguration.current
@@ -452,7 +452,7 @@ private fun Slate(granted: Boolean, volumes: List<Volume>, request: () -> Unit, 
                                     val result=withContext(Dispatchers.IO){deleteSelected(root,targets)}
                                     deletionMessage=context.getString(R.string.delete_result_count,result.first,result.second)
                                     selection=emptySet()
-                                    model.open(directory,refresh=true)
+                                    model.reconcileDeletion(directory,targets,result.second==0)
                                 } finally {deleting=false}
                             }
                         }){Text(tr("Delete permanently"))}})

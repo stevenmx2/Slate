@@ -184,6 +184,54 @@ class StorageModel(app:Application) : AndroidViewModel(app) {
         }
     }
 
+    // A successful local deletion is a known mutation of the measured index.
+    // Recompute aggregates and largest files in memory, not by rescanning storage.
+    internal suspend fun reconcileDeletion(directory:File,targets:List<Entry>,allSucceeded:Boolean){
+        val deleted=targets.map{it.file}.toSet()
+        deleted.mapNotNull{it.parentFile}.distinct().forEach{invalidateFileCatalog(it)}
+        backgroundJob?.cancel()
+        val id=generation
+        val prior=indexes.toMap()
+        val oldSaved=savedIndex
+        val refreshed=if(allSucceeded)withContext(Dispatchers.Default){
+            val next=LinkedHashMap<File,IndexedScan>()
+            for((base,index) in prior){
+                if(deleted.any{base.toPath().startsWith(it.toPath())})continue
+                val changed=index.removeDeleted(deleted)
+                if(changed!=null)next[base]=changed
+            }
+            val current=next.values.toList().asReversed().firstOrNull{directory==it.root.directory || it.folders.containsKey(directory)}
+            val snapshot=current?.snapshot(directory)
+            if(snapshot==null)null else next to snapshot
+        }else null
+        if(generation!=id || mutable.value.directory!=directory)return
+        if(refreshed==null){
+            // A partial failure may have removed some descendants. Verify on disk.
+            open(directory,refresh=true)
+            return
+        }
+        largestJob?.cancel()
+        val (next,snapshot)=refreshed
+        indexes.clear();indexes.putAll(next)
+        cache.clear();cache[directory]=snapshot
+        partialRoots.retainAll(next.keys)
+        val primaryIndex=next[primary]
+        if(primaryIndex!=null && primary !in partialRoots){
+            savedIndex=null
+            lastCompleteIndexAt=android.os.SystemClock.elapsedRealtime()
+            lastCompleteIndexEpoch=catalogEpoch
+            history.record(primaryIndex.root,System.nanoTime())
+            if(!privilegedIndex)persist(primaryIndex)
+        }else if(deleted.any{it.toPath().startsWith(primary.toPath())}){
+            // Never restore an old primary snapshot containing deleted files.
+            savedIndex=null;lastCompleteIndexEpoch=-1;checkedSession=false
+            saveJob?.cancel()
+            saveJob=viewModelScope.launch(Dispatchers.IO){persistence.withLock{store.clear()}}
+        }else savedIndex=oldSaved
+        val current=next.values.toList().asReversed().first{directory==it.root.directory || it.folders.containsKey(directory)}
+        mutable.value=ScanState(directory,snapshot,scanId=++generation,fresh=true,partialRefresh=current.root.directory in partialRoots)
+    }
+
     private fun persist(result:IndexedScan){
         saveJob?.cancel()
         saveJob=viewModelScope.launch(Dispatchers.IO){

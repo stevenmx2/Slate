@@ -23,4 +23,31 @@ class IncrementalIndexTest {
     assertEquals(20L,merged.snapshot(b)!!.bytes)
     assertEquals(40L,merged.root.largestFiles.first().bytes)
  }
+ @Test fun removesFilesAndFoldersWithoutReadingUnrelatedStorage()=runBlocking {
+    val root=tmp.newFolder("deleted")
+    val a=File(root,"a").apply{mkdir()}
+    val b=File(root,"b").apply{mkdir()}
+    val one=File(a,"one").apply{writeBytes(ByteArray(10))}
+    File(a,"keep").writeBytes(ByteArray(5))
+    File(b,"two").writeBytes(ByteArray(20))
+    val untouched=File(root,"untouched").apply{writeBytes(ByteArray(3))}
+    val before=StorageScanner().scanIndexed(root)
+    assertTrue(one.delete())
+    assertTrue(b.deleteRecursively())
+    untouched.writeBytes(ByteArray(99))
+    val after=before.removeDeleted(setOf(one,b))!!
+    assertEquals(8L,after.root.bytes)
+    assertEquals(2L,after.root.files)
+    assertEquals(5L,after.snapshot(a)!!.bytes)
+    assertNull(after.snapshot(b))
+    assertEquals(5L,after.root.largestFiles.first().bytes)
+    assertEquals(2,after.root.largestFiles.size)
+ }
+ @Test fun refusesAnIndexWithoutDescendants()=runBlocking {
+    val root=tmp.newFolder("incomplete")
+    val folder=File(root,"folder").apply{mkdir()}
+    val file=File(folder,"one").apply{writeBytes(ByteArray(10))}
+    val before=StorageScanner().scanIndexed(root).copy(folders=emptyMap())
+    assertNull(before.removeDeleted(setOf(file)))
+ }
 }
