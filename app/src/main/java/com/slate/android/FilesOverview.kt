@@ -4,7 +4,10 @@ package com.slate.android
 import android.media.MediaScannerConnection
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -16,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -94,6 +98,12 @@ internal fun categoryIcon(category:FileCategory)=when(category){
     else->R.drawable.ic_storage_file
 }
 
+private data class CatalogSummary(
+    val grouped:Map<FileCategory,List<CatalogFile>> = emptyMap(),
+    val sizes:Map<FileCategory,Long> = emptyMap(),
+    val recent:List<CatalogFile> = emptyList()
+)
+
 @Composable
 internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCatalog?,request:()->Unit,onRefresh:()->Unit,onOpenFolder:(File,File)->Unit,onChanged:()->Unit,initialPage:String="",onMenu:()->Unit={},bookmarks:List<String> = emptyList(),onOpenBookmark:(String)->Unit={},sources:List<String> = emptyList(),onSource:(String)->Unit={},onAddSource:()->Unit={}){
     val context=LocalContext.current
@@ -104,37 +114,89 @@ internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCata
     var query by rememberSaveable{mutableStateOf("")}
     var sort by rememberSaveable{mutableIntStateOf(0)}
     var selected by remember{mutableStateOf<CatalogFile?>(null)}
+    var marked by remember{mutableStateOf<Set<String>>(emptySet())}
     var delete by remember{mutableStateOf(false)}
+    var batchDelete by remember{mutableStateOf(false)}
     var busy by remember{mutableStateOf(false)}
     var failed by remember{mutableStateOf(false)}
     var viewer by remember{mutableStateOf<CatalogFile?>(null)}
     var apkChoice by remember{mutableStateOf<CatalogFile?>(null)}
     var viewerTab by remember{mutableIntStateOf(0)}
     fun open(item:CatalogFile){if(canViewSlateFile(item.root,item.entry.file)){if(item.entry.file.extension.equals("apk",true))apkChoice=item else{viewerTab=0;viewer=item}}else if(!openSharedFile(context,item.root,item.entry.file,false))failed=true}
+    fun tap(item:CatalogFile){
+        val path=item.entry.file.path
+        if(marked.isNotEmpty())marked=if(path in marked)marked-path else marked+path
+        else open(item)
+    }
+    fun toggleMark(item:CatalogFile){
+        val path=item.entry.file.path
+        marked=if(path in marked)marked-path else marked+path
+    }
     apkChoice?.let{item->SlateApkActions(item.root,item.entry.file,onClose={apkChoice=null},onInspect={viewerTab=it;apkChoice=null;viewer=item})}
-    val grouped by produceState<Map<FileCategory,List<CatalogFile>>>(emptyMap(),catalog){
-        value=withContext(Dispatchers.Default){catalog?.files.orEmpty().groupBy{fileCategory(it.entry.file.extension)}}
+    val summary by produceState(CatalogSummary(),catalog){
+        value=withContext(Dispatchers.Default){
+            val all=catalog?.files.orEmpty()
+            if(all.isEmpty())return@withContext CatalogSummary()
+            val groups=HashMap<FileCategory,ArrayList<CatalogFile>>(FileCategory.entries.size)
+            val sizes=HashMap<FileCategory,Long>(FileCategory.entries.size)
+            val topRecent=ArrayList<CatalogFile>(8)
+            var minRecentTime=Long.MAX_VALUE
+            var minRecentIdx=0
+            for(item in all){
+                val cat=fileCategory(item.entry.file.extension)
+                groups.getOrPut(cat){ArrayList()}.add(item)
+                sizes[cat]=(sizes[cat]?:0L)+item.entry.bytes
+                val mod=item.entry.modified
+                if(topRecent.size<8){
+                    topRecent.add(item)
+                    if(mod<minRecentTime){minRecentTime=mod;minRecentIdx=topRecent.lastIndex}
+                }else if(mod>minRecentTime){
+                    topRecent[minRecentIdx]=item
+                    minRecentTime=Long.MAX_VALUE
+                    for(i in topRecent.indices){
+                        val t=topRecent[i].entry.modified
+                        if(t<minRecentTime){minRecentTime=t;minRecentIdx=i}
+                    }
+                }
+            }
+            topRecent.sortByDescending{it.entry.modified}
+            CatalogSummary(groups,sizes,topRecent)
+        }
     }
-    val recent by produceState<List<CatalogFile>>(emptyList(),catalog){
-        value=withContext(Dispatchers.Default){catalog?.files.orEmpty().sortedByDescending{it.entry.modified}.take(8)}
-    }
+    val grouped=summary.grouped
+    val categorySizes=summary.sizes
+    val recent=summary.recent
     val chosen=FileCategory.entries.firstOrNull{it.name==page}
     val visible by produceState<List<CatalogFile>>(emptyList(),catalog,grouped,page,query,sort){
         value=withContext(Dispatchers.Default){
             val source=if(chosen!=null)grouped[chosen].orEmpty()else catalog?.files.orEmpty()
-            val filtered=source.filter{it.entry.file.name.contains(query,true)||it.entry.file.parent.orEmpty().contains(query,true)}
+            val filtered=if(query.isBlank())source else source.filter{it.entry.file.name.contains(query,true)||it.entry.file.parent.orEmpty().contains(query,true)}
             when(sort){1->filtered.sortedByDescending{it.entry.bytes};2->filtered.sortedBy{it.entry.file.name.lowercase()};else->filtered.sortedByDescending{it.entry.modified}}
         }
     }
+    val activeList=if(page.isEmpty())recent else visible
+    val chosenFiles=remember(marked,activeList){if(marked.isEmpty())emptyList()else activeList.filter{it.entry.file.path in marked}}
+    LaunchedEffect(marked,activeList){if(marked.isNotEmpty()&&chosenFiles.isEmpty())marked=emptySet()}
     val homeScroll=rememberLazyListState()
     val storageScroll=rememberLazyListState()
     val categoryScroll=rememberLazyListState()
     val resultScroll=key(page){rememberLazyListState()}
     viewer?.let{item->val before=remember(item){Triple(item.entry.file.length(),item.entry.file.lastModified(),item.entry.file.parentFile?.lastModified())};SlateFileViewer(item.root,item.entry.file,onClose={viewer=null;scope.launch{val f=item.entry.file;if(withContext(Dispatchers.IO){before!=Triple(f.length(),f.lastModified(),f.parentFile?.lastModified())})onChanged()}},onExternal={openSharedFile(context,item.root,item.entry.file,false)},initialApkTab=viewerTab);return}
-    fun leave(){page="";query="";selected=null;failed=false}
-    BackHandler(page.isNotEmpty()||busy){if(!busy)leave()}
+    fun leave(){page="";query="";selected=null;marked=emptySet();failed=false}
+    BackHandler(marked.isNotEmpty()||page.isNotEmpty()||busy){if(!busy){if(marked.isNotEmpty())marked=emptySet()else leave()}}
     Column(Modifier.fillMaxSize()){
-        Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
+        if(marked.isNotEmpty()){
+            Row(Modifier.fillMaxWidth().padding(horizontal=4.dp).heightIn(min=48.dp),verticalAlignment=Alignment.CenterVertically){
+                IconButton(onClick={marked=emptySet()},enabled=!busy){Icon(Icons.Default.Close,tr("Close"))}
+                Column(Modifier.weight(1f)){
+                    Text(chosenFiles.size.toString(),style=MaterialTheme.typography.titleMedium)
+                    Text(Formatter.formatFileSize(context,chosenFiles.sumOf{it.entry.bytes}),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
+                }
+                IconButton(onClick={val all=activeList.map{it.entry.file.path}.toSet();marked=if(marked==all)emptySet()else all},enabled=!busy&&activeList.isNotEmpty()){Icon(painterResource(R.drawable.ic_browser_select),stringResource(R.string.cache_select_all))}
+                IconButton(onClick={if(!shareMultipleFiles(context,chosenFiles.map{it.root to it.entry.file}))failed=true},enabled=!busy&&chosenFiles.isNotEmpty()){Icon(Icons.Default.Share,tr("Share"))}
+                IconButton(onClick={batchDelete=true},enabled=!busy&&chosenFiles.isNotEmpty()){Icon(Icons.Default.Delete,tr("Delete"))}
+            }
+        }else Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
             if(page.isNotEmpty())IconButton(onClick={leave()},enabled=!busy){Icon(Icons.Default.ArrowBack,tr("Back"))}
             else IconButton(onClick=onMenu,enabled=!busy){Icon(Icons.Default.Menu,stringResource(R.string.file_volumes))}
             Text(if(chosen!=null)categoryTitle(chosen)else if(page=="search")stringResource(R.string.file_search)else if(page=="recent")stringResource(R.string.files_recent)else if(page=="all")stringResource(R.string.browser_all_files)else stringResource(R.string.browser_home),Modifier.weight(1f).padding(start=8.dp),style=MaterialTheme.typography.titleMedium,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -172,11 +234,11 @@ internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCata
                 LazyColumn(Modifier.weight(1.5f),state=categoryScroll,verticalArrangement=Arrangement.spacedBy(3.dp)){
                     item{Text(stringResource(R.string.files_categories),Modifier.padding(vertical=6.dp),style=MaterialTheme.typography.titleSmall)}
                     items(listOf(FileCategory.INSTALLERS,FileCategory.DOCUMENTS,FileCategory.IMAGES,FileCategory.VIDEOS,FileCategory.AUDIO,FileCategory.ARCHIVES,FileCategory.OTHER).chunked(2)){pair->Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                        pair.forEach{category->Surface(Modifier.weight(1f).clickable{page=category.name;query=""},shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Icon(painterResource(categoryIcon(category)),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary);Column(Modifier.weight(1f)){Text(categoryTitle(category),style=MaterialTheme.typography.labelLarge,maxLines=2);Text(if(catalog==null)"—"else stringResource(R.string.file_items,grouped[category].orEmpty().size),style=MaterialTheme.typography.labelSmall)}}}}
+                        pair.forEach{category->Surface(Modifier.weight(1f).clickable{page=category.name;query="";marked=emptySet()},shape=MaterialTheme.shapes.medium,color=MaterialTheme.colorScheme.surfaceContainerLow){Row(Modifier.padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){Icon(painterResource(categoryIcon(category)),null,Modifier.size(20.dp),tint=MaterialTheme.colorScheme.primary);Column(Modifier.weight(1f)){Text(categoryTitle(category),style=MaterialTheme.typography.labelLarge,maxLines=2);Text(if(catalog==null)"—"else stringResource(R.string.file_items,grouped[category].orEmpty().size),style=MaterialTheme.typography.labelSmall)}}}}
                         if(pair.size==1)Spacer(Modifier.weight(1f))
                     }}
-                    item{TextButton(onClick={page="recent";sort=0}){Text(stringResource(R.string.files_recent))}}
-                    items(recent,key={it.entry.file.path}){file->CatalogRow(file,{open(file)},{selected=file})}
+                    item{TextButton(onClick={page="recent";sort=0;marked=emptySet()}){Text(stringResource(R.string.files_recent))}}
+                    items(recent,key={it.entry.file.path}){file->CatalogRow(file,selected=file.entry.file.path in marked,selectionMode=marked.isNotEmpty(),enabled=!busy,onClick={tap(file)},onLongClick={toggleMark(file)},onMenu={selected=file})}
                 }
             }
         }else if(page.isEmpty()){
@@ -197,8 +259,8 @@ internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCata
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)){
                         for(category in pair){
                             val files=grouped[category].orEmpty()
-                            val size=remember(files){files.sumOf{it.entry.bytes}}
-                            Surface(Modifier.weight(1f).clickable{page=category.name;query=""},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow){
+                            val size=categorySizes[category]?:0L
+                            Surface(Modifier.weight(1f).clickable{page=category.name;query="";marked=emptySet()},shape=MaterialTheme.shapes.large,color=MaterialTheme.colorScheme.surfaceContainerLow){
                                 Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                                     Row(verticalAlignment=Alignment.CenterVertically){
                                         Icon(painterResource(categoryIcon(category)),null,Modifier.size(24.dp),tint=MaterialTheme.colorScheme.primary)
@@ -221,24 +283,54 @@ internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCata
                 item{
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Text(stringResource(R.string.files_recent),Modifier.weight(1f),style=MaterialTheme.typography.titleMedium)
-                        if(recent.isNotEmpty())TextButton(onClick={page="recent";sort=0}){Text(stringResource(R.string.files_view_all))}
+                        if(recent.isNotEmpty())TextButton(onClick={page="recent";sort=0;marked=emptySet()}){Text(stringResource(R.string.files_view_all))}
                     }
                 }
-                items(recent,key={it.entry.file.path}){file->CatalogRow(file,{open(file)},{selected=file})}
+                items(recent,key={it.entry.file.path}){file->CatalogRow(file,selected=file.entry.file.path in marked,selectionMode=marked.isNotEmpty(),enabled=!busy,onClick={tap(file)},onLongClick={toggleMark(file)},onMenu={selected=file})}
             }
         }else{
             OutlinedTextField(query,{query=it},Modifier.fillMaxWidth().padding(horizontal=16.dp),singleLine=true,leadingIcon={Icon(Icons.Default.Search,null)},placeholder={Text(stringResource(R.string.file_search))})
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                 Text(stringResource(R.string.file_items,visible.size),Modifier.weight(1f),style=MaterialTheme.typography.labelMedium)
+                IconButton(onClick={val all=visible.map{it.entry.file.path}.toSet();marked=if(marked==all)emptySet()else all},enabled=!busy&&visible.isNotEmpty()){Icon(painterResource(R.drawable.ic_browser_select),stringResource(R.string.cache_select_all))}
                 TextButton(onClick={sort=(sort+1)%3}){Text(stringResource(listOf(R.string.file_sort_date,R.string.file_sort_size,R.string.file_sort_name)[sort]))}
             }
             if(visible.isEmpty()&&catalog!=null)Text(stringResource(R.string.file_empty),Modifier.padding(16.dp))
             LazyColumn(Modifier.weight(1f),state=resultScroll){
                 items(visible,key={it.entry.file.path}){file->
-                    CatalogRow(file,{open(file)},{selected=file})
+                    CatalogRow(file,selected=file.entry.file.path in marked,selectionMode=marked.isNotEmpty(),enabled=!busy,onClick={tap(file)},onLongClick={toggleMark(file)},onMenu={selected=file})
                 }
             }
         }
+    }
+    if(batchDelete){
+        val targets=chosenFiles
+        AlertDialog(onDismissRequest={if(!busy)batchDelete=false},title={Text(tr("Delete"))},text={Text(stringResource(R.string.file_recursive_delete,targets.size))},dismissButton={TextButton(onClick={batchDelete=false}){Text(tr("Cancel"))}},confirmButton={
+            TextButton(enabled=!busy&&targets.isNotEmpty(),onClick={
+                busy=true;batchDelete=false
+                scope.launch{
+                    try{
+                        val deletedPaths=withContext(Dispatchers.IO){
+                            val paths=ArrayList<String>(targets.size)
+                            withFileOperations(context,false){ops->
+                                for(item in targets){
+                                    val f=item.entry.file
+                                    if(safeFile(item.root,f)&&f.isFile&&f.length()==item.entry.bytes&&f.lastModified()==item.entry.modified){
+                                        ops.delete(item.root,f,false)
+                                        paths.add(f.path)
+                                    }
+                                }
+                            }
+                            if(paths.isNotEmpty())MediaScannerConnection.scanFile(context,paths.toTypedArray(),null,null)
+                            paths
+                        }
+                        if(deletedPaths.size<targets.size)failed=true
+                        marked=emptySet()
+                        onChanged()
+                    }catch(e:CancellationException){throw e}catch(_:Exception){failed=true}finally{busy=false}
+                }
+            }){Text(tr("Delete"))}
+        })
     }
     selected?.let{file->
         val entry=file.entry
@@ -271,17 +363,19 @@ internal fun FilesOverview(granted:Boolean,volumes:List<Volume>,catalog:FileCata
         }
     }
 }
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CatalogRow(file:CatalogFile,onOpen:()->Unit,onMenu:()->Unit){
+private fun CatalogRow(file:CatalogFile,selected:Boolean,selectionMode:Boolean,enabled:Boolean,onClick:()->Unit,onLongClick:()->Unit,onMenu:()->Unit){
     val context=LocalContext.current
     val e=file.entry
-    val apk by produceState<ApkDetails?>(null,e.file.path,e.modified){if(e.file.extension.equals("apk",true))value=readApkDetails(context,e.file)}
-    Row(Modifier.fillMaxWidth().clickable(onClick=onOpen).heightIn(min=64.dp).padding(start=12.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+    val apk by produceState<ApkDetails?>(null,e.file.path,e.modified){if(e.file.extension.equals("apk",true))value=readApkSummary(context,e.file)}
+    Row(Modifier.fillMaxWidth().background(if(selected)MaterialTheme.colorScheme.secondaryContainer else Color.Transparent).combinedClickable(enabled=enabled,onClick=onClick,onLongClick=onLongClick).heightIn(min=64.dp).padding(start=12.dp,end=4.dp,top=6.dp,bottom=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
         FilePreview(e,Modifier.size(38.dp),MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f)){
             Text(apk?.label?:e.file.name,maxLines=1,overflow=TextOverflow.Ellipsis)
             Text(listOfNotNull(apk?.version?.takeIf{it.isNotBlank()},e.file.parentFile?.name,Formatter.formatFileSize(context,e.bytes)).joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
-        IconButton(onClick=onMenu){Icon(Icons.Default.MoreVert,null)}
+        if(selectionMode)Checkbox(checked=selected,onCheckedChange={onClick()},enabled=enabled)
+        else IconButton(onClick=onMenu,enabled=enabled){Icon(Icons.Default.MoreVert,null)}
     }
 }

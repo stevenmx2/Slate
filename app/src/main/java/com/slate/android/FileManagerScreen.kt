@@ -186,7 +186,7 @@ internal fun FileManagerScreen(granted:Boolean,volumes:List<Volume>,request:()->
     // Navigation lives in the parent, independent of Scaffold/drawer recomposition.
     val showHome=browserLocation==null
     val availableVolumes=volumes.ifEmpty{listOf(Volume(primary,"Internal storage"))}
-    val catalog by produceState<FileCatalog?>(if(granted)model.cachedFileCatalog(availableVolumes)else null,granted,availableVolumes,catalogRevision,showHome,overviewPage){
+    val catalog by produceState<FileCatalog?>(if(granted)model.cachedFileCatalog(availableVolumes)else null,granted,availableVolumes,catalogRevision,showHome){
         if(!granted)value=null
         else if(showHome&&overviewPage!="installed_apps"){
             value=model.cachedFileCatalog(availableVolumes)?:model.restoreFileCatalog(availableVolumes)
@@ -338,7 +338,7 @@ internal fun FileManagerScreen(granted:Boolean,volumes:List<Volume>,request:()->
             val source=(if(loadedKey==folderKey&&(if(protected)shizuku else granted))rows else if(cacheable)folderListings.get(folderKey).orEmpty()else emptyList())
             value=withContext(Dispatchers.Default){
             val comparator=when(sort){1->compareBy<FileRow>{it.size};2->compareBy<FileRow>{it.modified};3->compareBy<FileRow>{it.file.extension.lowercase()};else->compareBy<FileRow>{it.file.name.lowercase()}}
-            val filtered=source.filter{it.file.name.contains(query,true)}
+            val filtered=if(query.isEmpty())source else source.filter{it.file.name.contains(query,true)}
             val order=if(descending)comparator.reversed()else comparator
             filtered.sortedWith(if(sort==2)order.thenBy{it.file.name.lowercase()}else compareByDescending<FileRow>{it.directory}.then(order))
             }

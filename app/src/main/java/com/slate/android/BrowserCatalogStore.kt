@@ -11,6 +11,7 @@ import java.io.*
 internal class BrowserCatalogStore(cacheDir:File){
     private val file=AtomicFile(File(cacheDir,"browser-catalog-v1"))
     private val maxEntries=300000
+    fun lastModified():Long=file.baseFile.lastModified()
     fun read(volumes:List<Volume>):FileCatalog?=runCatching{
         val roots=volumes.map{it.root}.distinctBy{it.path}.sortedBy{it.path}
         DataInputStream(file.openRead().buffered(128*1024)).use{input->

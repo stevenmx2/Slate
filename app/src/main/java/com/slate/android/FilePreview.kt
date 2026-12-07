@@ -34,8 +34,8 @@ import java.io.File
 
 internal data class ApkDetails(val label:String,val packageName:String,val version:String,val code:Long,val installedCode:Long?)
 private data class ApkPreview(val info:ApkDetails,val icon:Bitmap?)
-private val previewSlots=Semaphore(3)
-private val apkCache=object:LruCache<String,ApkPreview>(64){}
+private val previewSlots=Semaphore(4)
+private val apkCache=object:LruCache<String,ApkPreview>(256){}
 private val filePreviews=object:LruCache<String,Bitmap>(12*1024*1024){
     override fun sizeOf(key:String,value:Bitmap)=value.allocationByteCount
 }
@@ -50,16 +50,16 @@ private fun apkPreview(context:Context,file:File):ApkPreview?=runCatching{
     val app=pkg.applicationInfo?:return@runCatching null
     app.sourceDir=file.path;app.publicSourceDir=file.path
     val code=if(Build.VERSION.SDK_INT>=28)pkg.longVersionCode else pkg.versionCode.toLong()
-    val installed=runCatching{pm.getPackageInfo(pkg.packageName,0)}.getOrNull()
-    val installedCode=installed?.let{if(Build.VERSION.SDK_INT>=28)it.longVersionCode else it.versionCode.toLong()}
     val icon=runCatching{
         val drawable=app.loadIcon(pm)
         Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888).also{bitmap->
             drawable.setBounds(0,0,96,96);drawable.draw(Canvas(bitmap))
         }
     }.getOrNull()
-    ApkPreview(ApkDetails(app.loadLabel(pm).toString(),pkg.packageName,pkg.versionName.orEmpty(),code,installedCode),icon).also{apkCache.put(key,it)}
+    ApkPreview(ApkDetails(app.loadLabel(pm).toString(),pkg.packageName,pkg.versionName.orEmpty(),code,null),icon).also{apkCache.put(key,it)}
 }.getOrNull()
+internal suspend fun readApkSummary(context:Context,file:File):ApkDetails?=
+    previewSlots.withPermit{withContext(Dispatchers.IO){apkPreview(context,file)?.info}}
 @Suppress("DEPRECATION")
 internal suspend fun readApkDetails(context:Context,file:File):ApkDetails?=withContext(Dispatchers.IO){
     val info=apkPreview(context,file)?.info?:return@withContext null

@@ -43,3 +43,26 @@ internal fun openSharedFile(context:Context,root:File,file:File,share:Boolean):B
     context.startActivity(Intent.createChooser(intent,if(share)"Share file" else "Open with"))
     true
 }.getOrDefault(false)
+
+internal fun shareMultipleFiles(context:Context,items:List<Pair<File,File>>):Boolean=runCatching{
+    if(items.isEmpty())return@runCatching false
+    if(items.size==1)return@runCatching openSharedFile(context,items[0].first,items[0].second,true)
+    val uris=ArrayList<android.net.Uri>(items.size)
+    var clip:ClipData?=null
+    for((root,file) in items){
+        val canonicalRoot=root.canonicalFile
+        val target=file.canonicalFile
+        require(target.toPath().startsWith(canonicalRoot.toPath()) && target!=canonicalRoot && target.isFile)
+        val uri=FileProvider.getUriForFile(context,context.packageName+".files",target)
+        uris.add(uri)
+        clip=clip?.apply{addItem(ClipData.Item(uri))}?:ClipData.newRawUri(target.name,uri)
+    }
+    val intent=Intent(Intent.ACTION_SEND_MULTIPLE).apply{
+        type="*/*"
+        putParcelableArrayListExtra(Intent.EXTRA_STREAM,uris)
+        clipData=clip
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
+    context.startActivity(Intent.createChooser(intent,"Share"))
+    true
+}.getOrDefault(false)
