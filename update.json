@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "tag": "dev-124-1",
-  "versionCode": 1124,
+  "tag": "dev-125-1",
+  "versionCode": 1125,
   "attempt": 1,
-  "url": "https://github.com/stevenmx2/Slate/releases/download/dev-124-1/Slate.apk",
-  "size": 22368256,
-  "sha256": "2e977c2b9de71d372d0e5b750c1c595b97b10b96967a8d5da6143b4e60e5c056",
-  "notes": "- File Manager: add integrated code editor\n",
-  "versionNotes": "Version code: 1124"
+  "url": "https://github.com/stevenmx2/Slate/releases/download/dev-125-1/Slate.apk",
+  "size": 22378500,
+  "sha256": "0375f8f3ccb6c60cfafb1e7129807857d3c66b7cca7cf9bd600ec733ed77c670",
+  "notes": "- FileManager: support category multi-selection, optimize loading, and refresh startup update check\n",
+  "versionNotes": "Version code: 1125"
 }
