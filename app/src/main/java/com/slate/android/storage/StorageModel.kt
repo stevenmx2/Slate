@@ -64,11 +64,19 @@ class StorageModel(app:Application) : AndroidViewModel(app) {
     internal suspend fun restoreFileCatalog(volumes:List<Volume>):com.slate.android.FileCatalog?=catalogMutex.withLock{
         cachedFileCatalog(volumes)?.let{return@withLock it}
         if(catalogDiskChecked)return@withLock null
-        val saved=withContext(Dispatchers.IO){browserStore.read(volumes)}
+        val (saved,ageMs)=withContext(Dispatchers.IO){
+            val age=(System.currentTimeMillis()-browserStore.lastModified()).coerceAtLeast(0L)
+            browserStore.read(volumes) to age
+        }
         // Leaving the manager can cancel the read; only mark completed attempts.
         catalogDiskChecked=true
         if(saved==null)return@withLock null
-        browserCatalog=saved;catalogRoots=volumes.map{it.root.path}.sorted();saved
+        browserCatalog=saved;catalogRoots=volumes.map{it.root.path}.sorted()
+        if(ageMs<300000L&&catalogEpoch==0L){
+            catalogTime=android.os.SystemClock.elapsedRealtime()-ageMs
+            catalogVersion=catalogEpoch
+        }
+        saved
     }
     internal fun invalidateFileCatalog(folder:File?=null){catalogEpoch++;if(folder==null||dirtyCatalogFolders.size>=128){fullCatalogRefresh=true;dirtyCatalogFolders.clear()}else if(!fullCatalogRefresh){dirtyCatalogFolders.add(folder)}}
     internal fun cachedFileCatalog(volumes:List<Volume>):com.slate.android.FileCatalog? =

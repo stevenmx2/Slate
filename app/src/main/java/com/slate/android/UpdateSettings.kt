@@ -44,7 +44,7 @@ import kotlinx.coroutines.sync.withLock
 
 private const val RELEASES = "https://api.github.com/repos/stevenmx2/Slate/releases?per_page=30"
 private const val UPDATE_MANIFEST = "https://raw.githubusercontent.com/stevenmx2/Slate/updates/update.json"
-private const val MANIFEST_CACHE_MS = 6L * 60 * 60 * 1000
+private const val MANIFEST_CACHE_MS = 60L * 1000
 private const val MANUAL_CACHE_MS = 60L * 1000
 private val updateCheckMutex = Mutex()
 private const val MAX_APK_BYTES = 200L * 1024 * 1024
