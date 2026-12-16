@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "tag": "dev-125-1",
-  "versionCode": 1125,
+  "tag": "dev-126-1",
+  "versionCode": 1126,
   "attempt": 1,
-  "url": "https://github.com/stevenmx2/Slate/releases/download/dev-125-1/Slate.apk",
-  "size": 22378500,
-  "sha256": "0375f8f3ccb6c60cfafb1e7129807857d3c66b7cca7cf9bd600ec733ed77c670",
-  "notes": "- FileManager: support category multi-selection, optimize loading, and refresh startup update check\n",
-  "versionNotes": "Version code: 1125"
+  "url": "https://github.com/stevenmx2/Slate/releases/download/dev-126-1/Slate.apk",
+  "size": 22382996,
+  "sha256": "744e3977d6395b01ecc62d2b69e27583c98c146ae21f96d1d1ddc2e79af9a577",
+  "notes": "- Startup: restore last opened screen and speed up first File Manager load\n",
+  "versionNotes": "Version code: 1126"
 }
